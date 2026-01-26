@@ -1,3 +1,4 @@
+import 'package:cours_01/res/colors.dart';
 import 'package:cours_01/login/login_page.dart';
 import 'package:flutter/material.dart';
 
@@ -15,6 +16,9 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         appBarTheme: const AppBarThemeData(centerTitle: false),
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        dividerTheme: DividerThemeData(
+          color: AppColors.divider,
+        ),
       ),
       home: const LoginPage(),
     );
