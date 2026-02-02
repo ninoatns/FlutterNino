@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:dio/dio.dart';
 import 'package:formation_flutter/l10n/app_localizations.dart';
 import 'package:formation_flutter/model/product.dart';
 import 'package:formation_flutter/res/app_colors.dart';
@@ -19,7 +21,7 @@ class ProductPage extends StatelessWidget {
             if (notifier.product == null) {
               return const MyLoadingWidget();
             } else {
-              return MyContentWidget();
+              return const MyContentWidget();
             }
           },
         ),
@@ -29,25 +31,6 @@ class ProductPage extends StatelessWidget {
 }
 
 
-class ProductProvider extends InheritedWidget {
-  final Product product;
-
-  const ProductProvider({
-    super.key,
-    required this.product,
-    required super.child,
-  });
-
-  static ProductProvider of(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<ProductProvider>()!;
-  }
-
-  @override
-  bool updateShouldNotify(ProductProvider oldWidget) {
-    return product != oldWidget.product;
-  }
-}
-
 class Scores extends StatelessWidget {
   const Scores({super.key});
 
@@ -56,16 +39,17 @@ class Scores extends StatelessWidget {
     final product = Provider.of<ProductChangeNotifier>(context).product!;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         IntrinsicHeight(
           child: Row(
-            crossAxisAlignment: .start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 flex: 44,
                 child: _Nutriscore(nutriscore: product.nutriScore ?? ProductNutriScore.unknown),
               ),
-              const VerticalDivider(),
+              const VerticalDivider(width: 20, indent: 5, endIndent: 5),
               Expanded(
                 flex: 56,
                 child: _NovaGroup(novaScore: product.novaScore ?? ProductNovaScore.unknown),
@@ -73,7 +57,7 @@ class Scores extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(),
+        const Divider(height: 30),
         _GreenScore(greenScore: product.greenScore ?? ProductGreenScore.unknown),
       ],
     );
@@ -82,7 +66,6 @@ class Scores extends StatelessWidget {
 
 class _Nutriscore extends StatelessWidget {
   const _Nutriscore({required this.nutriscore});
-
   final ProductNutriScore nutriscore;
 
   @override
@@ -108,14 +91,13 @@ class _Nutriscore extends StatelessWidget {
       ProductNutriScore.C => 'res/drawables/nutriscore_c.png',
       ProductNutriScore.D => 'res/drawables/nutriscore_d.png',
       ProductNutriScore.E => 'res/drawables/nutriscore_e.png',
-      ProductNutriScore.unknown => 'TODO',
+      _ => 'res/drawables/nutriscore_e.png',
     };
   }
 }
 
 class _NovaGroup extends StatelessWidget {
   const _NovaGroup({required this.novaScore});
-
   final ProductNovaScore novaScore;
 
   @override
@@ -136,20 +118,17 @@ class _NovaGroup extends StatelessWidget {
 
   String _findLabel() {
     return switch (novaScore) {
-      ProductNovaScore.group1 =>
-      'Aliments non transformés ou transformés minimalement',
-      ProductNovaScore.group2 => 'Ingrédients culinaires transformés',
+      ProductNovaScore.group1 => 'Aliments non transformés',
+      ProductNovaScore.group2 => 'Ingrédients culinaires',
       ProductNovaScore.group3 => 'Aliments transformés',
-      ProductNovaScore.group4 =>
-      'Produits alimentaires et boissons ultra-transformés',
-      ProductNovaScore.unknown => 'Score non calculé',
+      ProductNovaScore.group4 => 'Produits ultra-transformés',
+      _ => 'Score inconnu',
     };
   }
 }
 
 class _GreenScore extends StatelessWidget {
   const _GreenScore({required this.greenScore});
-
   final ProductGreenScore greenScore;
 
   @override
@@ -188,7 +167,7 @@ class _GreenScore extends StatelessWidget {
       ProductGreenScore.D => AppIcons.ecoscore_d,
       ProductGreenScore.E => AppIcons.ecoscore_e,
       ProductGreenScore.F => AppIcons.ecoscore_f,
-      ProductGreenScore.unknown => AppIcons.ecoscore_e,
+      _ => AppIcons.ecoscore_e,
     };
   }
 
@@ -201,20 +180,18 @@ class _GreenScore extends StatelessWidget {
       ProductGreenScore.D => AppColors.greenScoreD,
       ProductGreenScore.E => AppColors.greenScoreE,
       ProductGreenScore.F => AppColors.greenScoreF,
-      ProductGreenScore.unknown => Colors.transparent,
+      _ => Colors.grey,
     };
   }
 
   String _findLabel() {
     return switch (greenScore) {
-      ProductGreenScore.APlus => 'Très faible impact environnemental',
-      ProductGreenScore.A => 'Très faible impact environnemental',
-      ProductGreenScore.B => 'Faible impact environnemental',
-      ProductGreenScore.C => "Impact modéré sur l'environnement",
-      ProductGreenScore.D => 'Impact environnemental élevé',
-      ProductGreenScore.E => 'Impact environnemental très élevé',
-      ProductGreenScore.F => 'Impact environnemental très élevé',
-      ProductGreenScore.unknown => 'Score non calculé',
+      ProductGreenScore.APlus || ProductGreenScore.A => 'Très faible impact',
+      ProductGreenScore.B => 'Faible impact',
+      ProductGreenScore.C => 'Impact modéré',
+      ProductGreenScore.D => 'Impact élevé',
+      ProductGreenScore.E || ProductGreenScore.F => 'Impact très élevé',
+      _ => 'Inconnu',
     };
   }
 }
@@ -224,15 +201,13 @@ class MyLoadingWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(),
-    );
+    return const Center(child: CircularProgressIndicator());
   }
 }
 
 class MyContentWidget extends StatelessWidget {
-  MyContentWidget({super.key});
-  static const double IMAGE_HEIGHT = 300.0;
+  const MyContentWidget({super.key});
+  static const double imageHeight = 300.0;
 
   @override
   Widget build(BuildContext context) {
@@ -241,20 +216,19 @@ class MyContentWidget extends StatelessWidget {
     return SizedBox.expand(
       child: Stack(
         children: [
-          PositionedDirectional(
+          Positioned(
             top: 0.0,
-            start: 0.0,
-            end: 0.0,
-            height: IMAGE_HEIGHT,
-            child: Image.network(
-              product.picture ?? '',
-              fit: BoxFit.cover,
-            ),
+            left: 0.0,
+            right: 0.0,
+            height: imageHeight,
+            child: product.picture != null
+                ? Image.network(product.picture!, fit: BoxFit.cover)
+                : Container(color: Colors.grey),
           ),
-          PositionedDirectional(
-            top: IMAGE_HEIGHT - 16.0,
-            start: 0.0,
-            end: 0.0,
+          Positioned(
+            top: imageHeight - 16.0,
+            left: 0.0,
+            right: 0.0,
             bottom: 0.0,
             child: Container(
               decoration: const BoxDecoration(
@@ -262,15 +236,17 @@ class MyContentWidget extends StatelessWidget {
                 color: Colors.white,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 20.0,
-                  vertical: 30.0,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 30.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(product.name ?? '', style: context.theme.title1),
-                    Text(product.brands?.join(',') ?? '', style: context.theme.title2),
+                    Text(product.name ?? 'Nom inconnu', style: context.theme.title1),
+                    Text(
+                      product.brands != null && product.brands!.isNotEmpty
+                          ? product.brands!.join(', ')
+                          : 'Marque inconnue',
+                      style: context.theme.title2,
+                    ),
                     const SizedBox(height: 20),
                     const Scores(),
                   ],
@@ -284,16 +260,51 @@ class MyContentWidget extends StatelessWidget {
   }
 }
 
-
 class ProductChangeNotifier extends ChangeNotifier {
   Product? _product;
   Product? get product => _product;
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
   ProductChangeNotifier() {
-    loadProduct();
+    loadProduct('5000159484695');
   }
 
-  void loadProduct() {
-    _product = generateProduct();
+  Future<void> loadProduct(String barcode) async {
+    _isLoading = true;
     notifyListeners();
+
+    try {
+      final Response response = await Dio().get(
+        'https://api.formation-flutter.fr/v2/getProduct',
+        queryParameters: {'barcode': barcode},
+      );
+
+      final Map<String, dynamic> responseData = response.data;
+      final Map<String, dynamic>? apiProduct = responseData['response'];
+
+      if (apiProduct != null) {
+        final Map<String, dynamic> compatibleMap = {
+          'barcode': apiProduct['barcode'] ?? barcode,
+          'name': apiProduct['name'],
+          'picture': apiProduct['pictures']?['product'],
+          'brands': apiProduct['brands'],
+          'nutriScore': apiProduct['nutriScore'],
+          'novaScore': apiProduct['novaScore'],
+          'ecoScore': apiProduct['ecoScoreGrade'],
+        };
+
+        _product = Product.fromJSON(compatibleMap);
+        debugPrint('Succès ! Produit chargé : ${_product?.name}');
+      } else {
+        debugPrint('Erreur : La clé [response] est introuvable dans le JSON');
+      }
+    } catch (e) {
+      debugPrint('Erreur lors du mapping : $e');
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
   }
 }
+
